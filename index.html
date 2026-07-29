@@ -1047,13 +1047,13 @@ body{background:#120c04;color:#f0e0a0;font-family:Arial,sans-serif;width:390px;m
 const CHAPTERS=[
   {zone:'z1',name:'Whispering Forest',ico:'🌲',accent:'#4a9028',baseLv:5,bossRune:'lightning_rune',
    pool:[['🐺','Dire Wolf'],['🦎','Lizard King'],['🐗','Iron Boar'],['🦂','Venomtail'],['🐊','Swamp Drake'],['🕷️','Forest Spider']],
-   boss:['🌳','Forest Warden'],hpMult:{normal:1050,elite:1500,boss:1600},atkMult:{normal:34,elite:55,boss:42}},
+   boss:['🌳','Forest Warden'],hpMult:{normal:1500,elite:1800,boss:900},atkMult:{normal:62,elite:95,boss:54}},
   {zone:'z2',name:'Ruined Fortress',ico:'🏚️',accent:'#b06828',baseLv:25,bossRune:'shadow_rune',
    pool:[['💀','Skeletal Guard'],['🧟','Cursed Walker'],['🏹','Phantom Archer'],['⚔️','Death Knight'],['👻','Wraith'],['🦇','Night Bat']],
-   boss:['💀','Fortress Overlord'],hpMult:{normal:2500,elite:3400,boss:3200},atkMult:{normal:95,elite:150,boss:120}},
+   boss:['💀','Fortress Overlord'],hpMult:{normal:720,elite:900,boss:540},atkMult:{normal:40,elite:60,boss:34}},
   {zone:'z3',name:'Volcanic Depths',ico:'🌋',accent:'#d03010',baseLv:45,bossRune:'void_rune',
    pool:[['🦎','Magma Lizard'],['🦀','Lava Crab'],['🐲','Fire Drake'],['🧱','Volcanic Titan'],['👹','Flame Demon'],['🔥','Cinder Hound']],
-   boss:['🌋','Inferno Lord'],hpMult:{normal:4500,elite:6000,boss:6000},atkMult:{normal:170,elite:270,boss:220}},
+   boss:['🌋','Inferno Lord'],hpMult:{normal:520,elite:640,boss:400},atkMult:{normal:30,elite:45,boss:27}},
 ];
 // 30 stages/chapter, elite every 5th, boss at 30. ONLY the current chapter is shown; seamless mirror-tiled farmland bg + hand-traced node coords on the road.
 const ADV_COORDS=[[116,1930],[184,1866],[274,1802],[159,1739],[97,1675],[202,1611],[290,1547],[203,1483],[177,1420],[195,1356],[168,1292],[246,1228],[290,1164],[141,1101],[96,1037],[205,973],[275,909],[131,846],[141,782],[194,718],[195,654],[153,590],[126,527],[273,463],[221,399],[99,335],[123,271],[288,208],[268,144],[167,80]];
@@ -1787,7 +1787,33 @@ function stopOsc(){clearInterval(oscTimer);}
 function doOsc(){if(isAnim)return;glow=Math.max(0,Math.min(100,glow+glowDir*SPEED));if(glow>=100)glowDir=-1;if(glow<=0)glowDir=1;updateHammerGlow();}
 function updateHammerGlow(){const hi=document.getElementById('smithHammerInner');if(glow>=50){const t=(glow-50)/50,b1=3+18*t,b2=6+36*t,b3=2+12*t,a1=0.4+0.6*t,a2=0.15+0.65*t,R=Math.round(200+40*t),G=Math.round(80+160*t);hi.style.filter='drop-shadow(0 0 '+b3+'px rgba(255,255,200,'+(a1*.7)+')) drop-shadow(0 0 '+b1+'px rgb('+R+','+G+',20)) drop-shadow(0 0 '+b2+'px rgba('+R+','+Math.round(G*.6)+',0,'+a2+'))';hi.style.animationName=glow>=85?'shBob':'none';hi.style.animationDuration='.7s';hi.style.animationTimingFunction='ease-in-out';hi.style.animationIterationCount='infinite';hi.style.animationDirection='alternate';}else{hi.style.filter='none';hi.style.animationName='none';}}
 function handleSmithTap(){if(isAnim)return;if(materials<=0){showToast('No materials!','#ff8040');return;}tapGlow=glow;doStrike();}
-function getItemByGlowPct(p){let tier=p>=95?'Mythic':p>=80?'Legendary':p>=60?'Epic':p>=38?'Rare':p>=18?'Uncommon':'Common';let pool=ITEMS.filter(i=>i.tier===tier);if(!pool.length)pool=ITEMS;return pool[Math.floor(Math.random()*pool.length)];}
+const SLOT_EMOJI={weapon:'⚔️',helmet:'🪖',shoulder:'🧣',arm:'🦾',armor:'🛡️',ring:'💍',pants:'👖',hand:'🧤',feet:'👢'};
+const NAMES_BY_SLOT={
+  weapon:['Ironclad Sword','Shadow Blade','Godforged Blade','Runed Saber'],
+  helmet:['War Helmet','Phoenix Crown','Bronze Helm','Crown of Eternity'],
+  shoulder:['Jade Shoulder','Warden Pauldron','Titan Spaulder'],
+  arm:['Steel Armguard','Guardian Bracer','Dragon Vambrace'],
+  armor:['Dragon Shield','Crystal Armor','Aegis Plate','Runeplate Mail'],
+  ring:['Ruby Ring','Mystic Ring','Sovereign Ring','Shadow Ring'],
+  pants:['Steel Pants','Ironweave Greaves','Dragonhide Legs','Titan Legplates'],
+  hand:['Iron Gauntlet','Storm Grips','Dragonclaw Gauntlet'],
+  feet:['Moon Boots','Storm Boots','Titan Greaves','Swiftstep Boots']
+};
+// slot-first pick, weighted toward the player's weakest (lowest-tier) slots so gaps fill first; every slot always reachable
+function pickForgeSlot(){
+  var slots=Object.keys(slotState);
+  var weights=slots.map(function(s){return (5-(tierRank[slotState[s].tier]||0))+1;}); // Common->6 ... Mythic->1
+  var total=weights.reduce(function(a,b){return a+b;},0);
+  var r=Math.random()*total;
+  for(var i=0;i<slots.length;i++){r-=weights[i];if(r<=0)return slots[i];}
+  return slots[0];
+}
+function getItemByGlowPct(p){
+  var tier=p>=95?'Mythic':p>=80?'Legendary':p>=60?'Epic':p>=38?'Rare':p>=18?'Uncommon':'Common';
+  var slot=pickForgeSlot();
+  var names=NAMES_BY_SLOT[slot]||[SLOT_NAMES[slot]];
+  return {name:names[Math.floor(Math.random()*names.length)],slot:slot,emoji:SLOT_EMOJI[slot]||'❔',tier:tier};
+}
 function doStrike(){isAnim=true;stopOsc();materials=Math.max(0,materials-1);document.getElementById('mat1Cnt').textContent=materials;document.getElementById('bagCnt').textContent=materials;forgeCount++;const hi=document.getElementById('smithHammerInner');hi.classList.remove('hstrike');hi.style.animation='none';void hi.offsetWidth;hi.style.animation='shStrike .46s ease-in-out forwards';setTimeout(doImpact,370);setTimeout(()=>{hi.style.animation='';showCraftModal();isAnim=false;},700);}
 function doImpact(){const fl=document.getElementById('smithFlash');fl.classList.remove('pop');void fl.offsetWidth;fl.classList.add('pop');const con=document.getElementById('smithSparks');con.innerHTML='';const cols=tapGlow>=90?['#ffd700','#fff080','#ffb020']:tapGlow>=70?['#c060ff','#9040e0','#ffa020']:tapGlow>=45?['#20e890','#40ffa0','#ffd060']:['#ffd060','#ffa020'];const cnt=8+Math.floor(tapGlow/8);for(let i=0;i<cnt;i++){const s=document.createElement('div');s.className='sspark';const ang=(i/cnt)*360+(Math.random()-.5)*20,dist=30+Math.random()*55;s.style.background=cols[Math.floor(Math.random()*cols.length)];const sz=2+Math.random()*5;s.style.width=sz+'px';s.style.height=sz+'px';s.style.setProperty('--tx',Math.cos(ang*Math.PI/180)*dist+'px');s.style.setProperty('--ty',Math.sin(ang*Math.PI/180)*dist+'px');s.style.animationDuration=(.3+Math.random()*.4)+'s';con.appendChild(s);}setTimeout(()=>con.innerHTML='',900);}
 function genStats(slot,tier){const b=BASE[slot]||BASE.weapon,m=MULT[tier],v=()=>0.88+Math.random()*.24;return{hp:Math.round(b.hp*m*v()),atk:Math.round(b.atk*m*v()),def:Math.round(b.def*m*v()),spd:Math.round(b.spd*m*v())};}
